@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube Neutral Lo-Res Thumbnails",
+  "version": "1.0.0",
+  "description": "Replace YouTube thumbnails with neutral lo-res auto frames (/1.jpg, /2.jpg, /3.jpg).",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "host_permissions": [
+    "https://i.ytimg.com/*"
+  ]
+}
