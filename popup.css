@@ -1,0 +1,194 @@
+:root {
+  color-scheme: light;
+  --bg: #f7f7f4;
+  --panel: #ffffff;
+  --ink: #171717;
+  --muted: #66665f;
+  --line: #d8d8d1;
+  --accent: #0f766e;
+  --accent-soft: #e4f2ef;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 320px;
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+main {
+  padding: 14px;
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.switch {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.switch input {
+  appearance: none;
+  position: relative;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  background: #b9b9b1;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.switch input::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+  transition: transform 120ms ease;
+}
+
+.switch input:checked {
+  background: var(--accent);
+}
+
+.switch input:checked::before {
+  transform: translateX(18px);
+}
+
+.section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.sectionTitle,
+summary {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 740;
+  letter-spacing: 0;
+}
+
+.segments,
+.presetGrid {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.segments {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.presetGrid {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.segments input {
+  position: absolute;
+  opacity: 0;
+}
+
+.segments span,
+.presetGrid button {
+  display: block;
+  width: 100%;
+  min-height: 34px;
+  padding: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  text-align: center;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 720;
+  cursor: pointer;
+}
+
+.segments input:checked + span,
+.presetGrid button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: #075f58;
+}
+
+details {
+  padding-bottom: 2px;
+}
+
+summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+.controls {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.rangeRow {
+  display: grid;
+  gap: 6px;
+}
+
+.rangeRow span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+output {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.segments input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

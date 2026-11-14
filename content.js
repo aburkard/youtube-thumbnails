@@ -1,160 +1,224 @@
-// Inlined utilities from util.js (ES2020+)
-const DEBUG = true;
-const TAG = '[YTNThumbs]';
-const log = (...args) => DEBUG && console.log(TAG, ...args);
-const info = (...args) => DEBUG && console.info(TAG, ...args);
-const warn = (...args) => DEBUG && console.warn(TAG, ...args);
-// Parse videoId from a variety of sources
-function extractVideoIdFromNode(node) {
-  if (node?.src) {
-    const fromSrc = node.src.match(/\/vi\/([a-zA-Z0-9_-]{6,})\//);
-    if (fromSrc) return fromSrc[1];
-  }
-
-  const a = node.closest('a[href*="/watch"]');
-  if (a) {
-    const url = new URL(a.href, location.origin);
-    const vParam = url.searchParams.get('v');
-    if (vParam) return vParam;
-  }
-
-  const thumbHost = node.closest('ytd-thumbnail, ytd-playlist-thumbnail');
-  const dataId = thumbHost?.getAttribute('data-video-id') || thumbHost?.dataset?.videoId;
-  if (dataId) return dataId;
-
-  const watchEl = node.closest('[href*="watch?v="]');
-  if (watchEl) {
-    try {
-      const u = new URL(watchEl.getAttribute('href'), location.origin);
-      const v = u.searchParams.get('v');
-      if (v) return v;
-    } catch (_) {}
-  }
-
-  return null;
-}
-
-function isYouTubeVideoThumb(img) {
-  const src = img?.src || '';
-  const looksLikeYTThumb = src.includes('i.ytimg.com/');
-  const isAvatar = src.includes('/ytc/');
-  const ok = looksLikeYTThumb && !isAvatar;
-  if (DEBUG && ok) log('Candidate thumb', { src });
-  return ok;
-}
-
-// Swap src/srcset to lo-res numbered frames; simplified to avoid HEAD noise.
-async function swapToLoRes(img, videoId) {
-  if (!videoId) return false;
-  if (img.dataset.neutralized === '1') return true;
-
-  if (img.hasAttribute('srcset')) {
-    img.setAttribute('data-original-srcset', img.getAttribute('srcset') || '');
-    img.removeAttribute('srcset');
-  }
-
-  if (!img.dataset.originalSrc && img.src) {
-    img.dataset.originalSrc = img.src;
-  }
-
-  // Set /1.jpg directly; if it fails, browser error handling applies.
-  img.src = `https://i.ytimg.com/vi/${videoId}/1.jpg`;
-  img.dataset.neutralized = '1';
-  info('Swapped to lo-res', { videoId, src: img.src });
-  return true;
-}
-
-const SELECTORS = [
-  // Common YouTube thumbnail img selectors
-  'ytd-thumbnail img',
-  'ytd-playlist-thumbnail img',
-  'img#img.yt-img-shadow',
-  'ytd-compact-video-renderer ytd-thumbnail img',
-  'ytd-rich-item-renderer ytd-thumbnail img',
-  'ytd-search ytd-thumbnail img',
-  // Watch page sidebar / new view-model based UI
-  'ytd-watch-next-secondary-results-renderer img',
-  'yt-lockup-view-model img',
-  'yt-thumbnail-view-model img',
-  // Mobile
-  'ytm-compact-video-renderer img',
-  'ytm-thumbnail img'
+const THUMBNAILS = 'img[src*="i.ytimg.com/"], img[srcset*="i.ytimg.com/"], img[data-neutral-thumbnail]';
+const QUALITIES = [
+  ['mq', 320],
+  ['hq', 480],
+  ['sd', 640],
+  ['maxres', 1280]
 ];
 
-function queryAllThumbImgs(root = document) {
-  return SELECTORS.flatMap(sel => Array.from(root.querySelectorAll(sel)));
+let settings = { ...DEFAULTS, enabled: false };
+let filterStyle;
+const thumbnails = new WeakMap();
+
+function videoId(src) {
+  return src?.match(/^https:\/\/i\.ytimg\.com\/vi(?:_webp)?\/([\w-]{11})\//)?.[1];
 }
 
-async function processImg(img) {
-  const src = img?.src || '';
-  if (img.dataset.neutralized === '1') {
-    return;
-  }
+function linkedVideoId(img) {
+  const link = img.closest('a[href]');
+  if (!link) return null;
 
-  if (!isYouTubeVideoThumb(img)) {
-    if (DEBUG) log('Skip non-thumb', { src });
-    return;
-  }
-
-  const videoId = extractVideoIdFromNode(img);
-  if (!videoId) {
-    warn('No videoId found for candidate', { src });
-    return;
-  }
-
-  await swapToLoRes(img, videoId);
+  const url = URL.parse(link.href, location.href);
+  if (!url) return null;
+  const { origin, pathname, searchParams } = url;
+  if (origin !== location.origin) return null;
+  if (pathname === '/watch') return searchParams.get('v');
+  return pathname.match(/^\/(?:shorts|live)\/([\w-]{11})\/?$/)?.[1];
 }
 
-function scan() {
-  const imgs = queryAllThumbImgs();
-  info('Scan found candidates', imgs.length);
-  imgs.forEach(processImg);
+function originalVideoId(img, { src, srcset }) {
+  const ids = [videoId(src), ...(srcset || '').split(/[\s,]+/).map(videoId)];
+  const linked = linkedVideoId(img);
+  return ids.find(id => id && (!linked || id === linked));
 }
 
-function onMutations(mutations) {
-  for (const m of mutations) {
-    if (m.type === 'childList') {
-      m.addedNodes.forEach(node => {
-        if (!(node instanceof HTMLElement)) return;
-        if (node.matches?.('img')) processImg(node);
-        queryAllThumbImgs(node).forEach(processImg);
-      });
-    } else if (m.type === 'attributes' && m.target instanceof HTMLImageElement) {
-      // If YT re-lazy-loads a thumb, re-process
-      if (m.attributeName === 'src' || m.attributeName === 'srcset' || m.attributeName === 'data-thumb') {
-        processImg(m.target);
+function readSources(img) {
+  return { src: img.getAttribute('src'), srcset: img.getAttribute('srcset') };
+}
+
+function setSource(img, name, value) {
+  if (value === null) img.removeAttribute(name);
+  else if (img.getAttribute(name) !== value) img.setAttribute(name, value);
+}
+
+function restore(img, state, sources = readSources(img)) {
+  delete img.dataset.neutralThumbnail;
+  const url = state?.url;
+  if (!url) return;
+
+  if (sources.src === url) setSource(img, 'src', state.src);
+  if (sources.srcset === url) setSource(img, 'srcset', state.srcset);
+}
+
+function updateFilter() {
+  if (!filterStyle?.isConnected) {
+    filterStyle = document.createElement('style');
+    document.documentElement.append(filterStyle);
+  }
+
+  const filters = [];
+  for (const [name, key, min, max, unit] of [
+    ['grayscale', 'filterGrayscale', 0, 100, '%'],
+    ['saturate', 'filterSaturation', 0, 100, '%'],
+    ['contrast', 'filterContrast', 60, 120, '%'],
+    ['brightness', 'filterBrightness', 55, 110, '%'],
+    ['blur', 'filterBlur', 0, 2, 'px']
+  ]) {
+    const value = Number(settings[key]);
+    const clamped = Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : DEFAULTS[key];
+    if (clamped !== DEFAULTS[key]) filters.push(`${name}(${clamped}${unit})`);
+  }
+  filterStyle.textContent = filters.length
+    ? `img[data-neutral-thumbnail] { filter: ${filters.join(' ')} !important; }`
+    : '';
+}
+
+function loadFrame(img, state) {
+  const width = (img.clientWidth || 320) * Math.min(devicePixelRatio, 2);
+  const start = QUALITIES.findIndex(([, pixels]) => pixels >= width);
+  const candidates = QUALITIES.slice(0, start === -1 ? QUALITIES.length : start + 1).reverse();
+  const preview = new Image();
+
+  function next() {
+    if (thumbnails.get(img) !== state || !img.isConnected) return;
+    const candidate = candidates.shift();
+    if (!candidate) return;
+
+    const [quality, expectedWidth] = candidate;
+    const url = `https://i.ytimg.com/vi/${state.id}/${quality}${state.frame}.jpg`;
+    preview.onload = () => {
+      if (thumbnails.get(img) !== state || !img.isConnected) return;
+      // YouTube can return a small placeholder that still decodes as an image.
+      if (preview.naturalWidth < expectedWidth) {
+        next();
+        return;
       }
+
+      const { src, srcset } = readSources(img);
+      if (src !== state.src || srcset !== state.srcset || originalVideoId(img, state) !== state.id) {
+        processThumbnail(img);
+        return;
+      }
+
+      state.url = url;
+      setSource(img, 'srcset', url);
+      setSource(img, 'src', url);
+      img.dataset.neutralThumbnail = '';
+    };
+    preview.onerror = next;
+    preview.src = url;
+  }
+
+  next();
+}
+
+const nearby = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting || !settings.enabled) continue;
+    const img = entry.target;
+    nearby.unobserve(img);
+    const state = thumbnails.get(img);
+    if (state && !state.started) {
+      state.started = true;
+      loadFrame(img, state);
     }
   }
+}, { rootMargin: '300px' });
+
+function processThumbnail(img) {
+  if (!settings.enabled || !img.isConnected) return;
+
+  const previous = thumbnails.get(img);
+  const sources = readSources(img);
+  const original = { ...sources };
+  if (previous?.url) {
+    if (sources.src === previous.url) original.src = previous.src;
+    if (sources.srcset === previous.url) original.srcset = previous.srcset;
+  }
+
+  const id = img.parentElement?.localName === 'picture' ? null : originalVideoId(img, original);
+  const frame = normalizeFrame(settings.frameNumber);
+  if (previous && previous.id === id && previous.frame === frame &&
+      previous.src === original.src && previous.srcset === original.srcset) {
+    if (previous.url) {
+      setSource(img, 'srcset', previous.url);
+      setSource(img, 'src', previous.url);
+    } else if (!previous.started) {
+      nearby.observe(img);
+    }
+    return;
+  }
+
+  nearby.unobserve(img);
+  thumbnails.delete(img);
+  restore(img, previous, sources);
+  if (!id) return;
+
+  thumbnails.set(img, { ...original, id, frame });
+  nearby.observe(img);
 }
 
-function observe() {
-  const mo = new MutationObserver(onMutations);
-  mo.observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ['src', 'srcset', 'data-thumb']
-  });
-  info('MutationObserver attached');
+function scan(root) {
+  if (root instanceof HTMLImageElement && root.matches(THUMBNAILS)) processThumbnail(root);
+  root.querySelectorAll(THUMBNAILS).forEach(processThumbnail);
 }
 
-// Handle SPA route changes on YouTube
-function hookYouTubeSpa() {
-  window.addEventListener('yt-navigate-finish', () => {
-    setTimeout(scan, 50);
-  });
-  window.addEventListener('yt-page-data-updated', () => {
-    setTimeout(scan, 50);
-  });
+function forgetThumbnail(img) {
+  nearby.unobserve(img);
+  restore(img, thumbnails.get(img));
+  thumbnails.delete(img);
 }
 
-(function init() {
-  info('Content script init');
-  scan();
-  observe();
-  hookYouTubeSpa();
-  // Re-scan after idle to catch late-lazy images
-  setInterval(scan, 1500);
-  info('Periodic scan interval set');
-})();
+const observer = new MutationObserver(records => {
+  for (const { type, target, addedNodes, removedNodes } of records) {
+    if (type === 'childList') {
+      for (const node of removedNodes) {
+        if (!(node instanceof Element) || node.isConnected) continue;
+        if (node instanceof HTMLImageElement && node.matches(THUMBNAILS)) forgetThumbnail(node);
+        node.querySelectorAll(THUMBNAILS).forEach(forgetThumbnail);
+      }
+      for (const node of addedNodes) {
+        if (node instanceof Element) scan(node);
+      }
+    } else if (target instanceof HTMLImageElement) {
+      processThumbnail(target);
+    } else if (target instanceof HTMLAnchorElement) {
+      scan(target);
+    }
+  }
+});
+
+function applySettings(next) {
+  const { enabled, frameNumber } = settings;
+  settings = next;
+
+  if (settings.enabled) {
+    if (!enabled || frameNumber !== settings.frameNumber) scan(document);
+    if (!enabled) {
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['href', 'src', 'srcset']
+      });
+    }
+    updateFilter();
+  } else if (enabled) {
+    observer.disconnect();
+    nearby.disconnect();
+    document.querySelectorAll(THUMBNAILS).forEach(forgetThumbnail);
+    filterStyle?.remove();
+  }
+}
+
+chrome.storage.local.get(DEFAULTS, saved => {
+  applySettings(chrome.runtime.lastError ? DEFAULTS : saved);
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    const next = { ...settings };
+    for (const key of Object.keys(DEFAULTS)) {
+      if (Object.hasOwn(changes, key)) next[key] = changes[key].newValue ?? DEFAULTS[key];
+    }
+    applySettings(next);
+  });
+});

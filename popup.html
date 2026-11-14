@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Neutral Thumbnails</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <header class="topbar">
+        <div>
+          <h1>Neutral Thumbnails</h1>
+          <p id="status" role="status">Loading settings</p>
+        </div>
+        <div class="switch">
+          <input id="enabled" type="checkbox" aria-label="Replace thumbnails">
+        </div>
+      </header>
+
+      <section class="section">
+        <div class="sectionTitle">Frame</div>
+        <div class="segments" role="radiogroup" aria-label="Frame">
+          <label>
+            <input type="radio" name="frame" value="1">
+            <span>1</span>
+          </label>
+          <label>
+            <input type="radio" name="frame" value="2">
+            <span>2</span>
+          </label>
+          <label>
+            <input type="radio" name="frame" value="3">
+            <span>3</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="sectionTitle">Preset</div>
+        <div class="presetGrid" role="group" aria-label="Filter preset">
+          <button type="button" data-preset="none">None</button>
+          <button type="button" data-preset="mild">Mild</button>
+          <button type="button" data-preset="mono">Mono</button>
+        </div>
+      </section>
+
+      <details class="section">
+        <summary>Advanced</summary>
+        <div class="controls">
+          <label class="rangeRow">
+            <span>Saturation <output id="filterSaturationValue" for="filterSaturation"></output></span>
+            <input id="filterSaturation" type="range" min="0" max="100" step="1">
+          </label>
+          <label class="rangeRow">
+            <span>Contrast <output id="filterContrastValue" for="filterContrast"></output></span>
+            <input id="filterContrast" type="range" min="60" max="120" step="1">
+          </label>
+          <label class="rangeRow">
+            <span>Brightness <output id="filterBrightnessValue" for="filterBrightness"></output></span>
+            <input id="filterBrightness" type="range" min="55" max="110" step="1">
+          </label>
+          <label class="rangeRow">
+            <span>Blur <output id="filterBlurValue" for="filterBlur"></output></span>
+            <input id="filterBlur" type="range" min="0" max="2" step="0.1">
+          </label>
+          <label class="rangeRow">
+            <span>Grayscale <output id="filterGrayscaleValue" for="filterGrayscale"></output></span>
+            <input id="filterGrayscale" type="range" min="0" max="100" step="1">
+          </label>
+        </div>
+      </details>
+    </main>
+
+    <script src="settings.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

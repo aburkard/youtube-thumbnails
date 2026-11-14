@@ -1,21 +1,24 @@
-# YouTube Neutral Lo-Res Thumbnails
+# Neutral Thumbnails
 
-Replaces YouTube thumbnails with the tiny legacy auto frames (`/1.jpg`, `/2.jpg`, `/3.jpg`) to reduce visual noise.
+A browser extension that swaps YouTube thumbnails for stills from the same videos. The video titles, links, and order stay the same.
 
-## Install (Developer Mode)
-1. `git clone <repo>` or put these files in a folder.
-2. Go to `chrome://extensions` → toggle **Developer mode** (top right).
-3. Click **Load unpacked** → select the `yt-neutral-lores` folder.
-4. Navigate to YouTube and scroll—thumbnails should swap to small 120×90 frames.
+| Before | After |
+| --- | --- |
+| ![Sample YouTube homepage with creator thumbnails](store-assets/before.jpg) | ![The same sample homepage with video stills](store-assets/after.jpg) |
 
-## Notes
-- This is intentionally simple and “always on.”
-- It tries `/1.jpg` then `/2.jpg` then `/3.jpg` for each `VIDEO_ID`.
-- It disables `srcset` on target images so YouTube doesn’t override replacements.
-- Handles SPA navigation via `yt-navigate-finish` and lazy-loaded tiles via a `MutationObserver`.
-- Skips channel avatars (`/ytc/`) and only processes likely video thumbnails.
-- For sharper but still calm thumbs, consider a separate build that applies CSS grayscale instead of swapping sources.
+Sample homepage with public videos. The after screenshot uses frame 1 with filters off.
 
-## Known Limitations
-- These frames are **low-res (120×90)**; YouTube will upscale them to fit, so they will look soft—this is by design for a “neutralizing” effect.
-- Some layouts or future DOM changes may require adding selectors in `SELECTORS`.
+## Try it
+
+- **Chrome or Edge** — Open `chrome://extensions` or `edge://extensions`, turn on **Developer mode**, and choose **Load unpacked**. Select this folder, or unzip the Chrome package and select the extracted folder.
+- **Firefox 142+** — Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select the Firefox ZIP. Temporary add-ons are removed when Firefox restarts.
+
+Reload any open YouTube tabs after installing. From the toolbar you can turn replacements off, choose from three frames, or tone down the colors.
+
+YouTube picks the available stills, so the quality and relevance vary. When YouTube has no usable still, the original thumbnail stays in place.
+
+## Package
+
+Run `sh package.sh` with Node.js and `zip` installed. It builds separate Chrome and Firefox ZIPs in `dist/`.
+
+[Privacy](PRIVACY.md) · [Store submission](STORE_LISTING.md)

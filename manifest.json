@@ -1,19 +1,33 @@
 {
   "manifest_version": 3,
-  "name": "YouTube Neutral Lo-Res Thumbnails",
+  "name": "Neutral Thumbnails",
+  "short_name": "Neutral Thumbs",
   "version": "1.0.0",
-  "description": "Replace YouTube thumbnails with neutral lo-res auto frames (/1.jpg, /2.jpg, /3.jpg).",
+  "description": "Replace YouTube™ thumbnails with frames from the videos.",
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "action": {
+    "default_title": "Neutral Thumbnails",
+    "default_popup": "popup.html"
+  },
+  "permissions": [
+    "storage"
+  ],
   "content_scripts": [
     {
       "matches": [
         "https://www.youtube.com/*",
         "https://m.youtube.com/*"
       ],
-      "js": ["content.js"],
+      "js": [
+        "settings.js",
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
-  ],
-  "host_permissions": [
-    "https://i.ytimg.com/*"
   ]
 }

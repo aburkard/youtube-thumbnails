@@ -1,0 +1,12 @@
+.DS_Store
+/dist/
+/generated_images/
+/_metadata/
+/node_modules/
+.env
+.env.*
+*.pem
+*.key
+*.crx
+*.xpi
+*.zip
