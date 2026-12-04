@@ -6,13 +6,16 @@ A browser extension that swaps YouTube thumbnails for stills from the same video
 | --- | --- |
 | ![Sample YouTube homepage with creator thumbnails](store-assets/before.jpg) | ![The same sample homepage with video stills](store-assets/after.jpg) |
 
-## Try it
+## Install
+
+- [Chrome Web Store](https://chromewebstore.google.com/detail/neutral-thumbnails/bcoloneijollkdibmfkedbdclkamgpkc)
+- [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/neutral-thumbnails/)
+
+## Local development
 
 - **Chrome or Edge** — Open `chrome://extensions` or `edge://extensions`, turn on **Developer mode**, and choose **Load unpacked**. Select this folder, or unzip the Chrome package and select the extracted folder.
 - **Firefox 142+** — Open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on**, and select the Firefox ZIP. Temporary add-ons are removed when Firefox restarts.
 
-## Package
-
 Run `sh package.sh` with Node.js and `zip` installed. It builds separate Chrome and Firefox ZIPs in `dist/`.
 
-[Privacy](PRIVACY.md) · [Store submission](STORE_LISTING.md)
+[Privacy](PRIVACY.md)
